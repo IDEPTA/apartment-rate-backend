@@ -1,0 +1,89 @@
+name: apartment-rate
+
+x-laravel: &laravel
+  image: apartment-rate-php:local
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+  restart: "no"
+  working_dir: /var/www/html
+  env_file:
+    - backend/.env
+  volumes:
+    - ./backend:/var/www/html
+    - vendor:/var/www/html/vendor
+
+services:
+  app:
+    <<: *laravel
+    ports:
+      - "127.0.0.1:8000:80"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  postgres:
+    image: postgis/postgis:18-3.7
+    restart: "no"
+    env_file:
+      - backend/.env
+    command:
+      - sh
+      - -c
+      - |
+        export POSTGRES_DB="$$DB_DATABASE"
+        export POSTGRES_USER="$$DB_USERNAME"
+        export POSTGRES_PASSWORD="$$DB_PASSWORD"
+        exec docker-entrypoint.sh postgres
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$DB_USERNAME\" -d \"$$DB_DATABASE\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  redis:
+    image: redis:8-alpine
+    restart: "no"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  horizon:
+    <<: *laravel
+    init: true
+    user: www-data
+    command: ["php", "artisan", "horizon", "--no-interaction"]
+    stop_signal: SIGTERM
+    stop_grace_period: 90s
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "artisan", "horizon:status", "--no-interaction"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+volumes:
+  postgres:
+  redis:
+  vendor:

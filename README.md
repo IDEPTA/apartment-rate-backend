@@ -27,6 +27,16 @@ docker compose up -d
 Laravel: http://localhost:8000. Horizon: http://localhost:8000/horizon.
 Настройки — в `backend/.env`.
 
+Создание базового администратора:
+
+```bash
+docker compose exec app php artisan db:seed
+```
+
+Вход в админку: http://localhost:8000/admin.
+Email: `admin@example.com`, пароль: `password`.
+Повторный запуск сидера не создаёт дубликаты и не меняет существующий пароль.
+
 Остановка с сохранением данных:
 
 ```bash

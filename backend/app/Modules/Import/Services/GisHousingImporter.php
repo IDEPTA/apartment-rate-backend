@@ -2,11 +2,16 @@
 
 namespace App\Modules\Import\Services;
 
+use App\Enums\CityType;
+use App\Modules\Address\Models\City;
+use App\Modules\Address\Models\District;
+use App\Modules\Address\Models\Region;
 use Closure;
 use Generator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use PharData;
+use Ramsey\Uuid\Uuid;
 use RecursiveIteratorIterator;
 use RuntimeException;
 use UnexpectedValueException;
@@ -38,10 +43,36 @@ class GisHousingImporter
 
     private const array RESIDENTIAL_TYPES = ['Жилой', 'Многоквартирный', 'Жилой дом блокированной застройки'];
 
-    /** @return array{files: int, rows: int, houses: int, children: int, excluded: int, invalid: int} */
+    private const array SETTLEMENT_TYPES = [
+        'г' => CityType::City,
+        'п' => CityType::Settlement,
+        'с' => CityType::Selo,
+        'д' => CityType::Village,
+        'х' => CityType::Khutor,
+        'ст-ца' => CityType::Stanitsa,
+        'сл' => CityType::Sloboda,
+        'рп' => CityType::WorkersSettlement,
+        'пгт' => CityType::UrbanTypeSettlement,
+        'аул' => CityType::Aul,
+    ];
+
+    /** @var array<string, string> */
+    private array $regions = [];
+
+    /** @var array<string, string> */
+    private array $cities = [];
+
+    /** @var array<string, string> */
+    private array $districts = [];
+
+    private int $unresolvedAddresses = 0;
+
+    /** @return array{files: int, rows: int, houses: int, children: int, excluded: int, invalid: int, regions: int, cities: int, districts: int, unresolved_addresses: int} */
     public function import(string $archivePath, int $batchSize = 1000, ?Closure $onFile = null): array
     {
         DB::disableQueryLog();
+        $this->regions = $this->cities = $this->districts = [];
+        $this->unresolvedAddresses = 0;
         $stats = ['files' => 0, 'rows' => 0, 'houses' => 0, 'children' => 0, 'excluded' => 0, 'invalid' => 0];
 
         foreach ($this->csvStreams($archivePath) as $name => $stream) {
@@ -130,7 +161,12 @@ class GisHousingImporter
             throw new RuntimeException('В архиве не найдены CSV-файлы.');
         }
 
-        return $stats;
+        return $stats + [
+            'regions' => count($this->regions),
+            'cities' => count($this->cities),
+            'districts' => count($this->districts),
+            'unresolved_addresses' => $this->unresolvedAddresses,
+        ];
     }
 
     /** @return Generator<string, resource> */
@@ -199,11 +235,23 @@ class GisHousingImporter
             $existingAddresses = DB::table('buildings')->whereIn('gis_id', array_keys($rows))->pluck('address_id', 'gis_id')->all();
             $fiasIds = array_values(array_filter(array_column($rows, 'fias_id')));
             $addressIds = DB::table('addresses')->whereIn('fias_id', $fiasIds)->pluck('id', 'fias_id')->all();
+            $existingGeography = DB::table('addresses')
+                ->whereIn('id', array_merge(array_values($existingAddresses), array_values($addressIds)))
+                ->get(['id', 'city_id', 'district_id'])
+                ->keyBy('id');
             $addresses = $companies = $buildings = [];
 
             foreach ($rows as $gisId => $row) {
                 $fiasId = $row['fias_id'];
                 $addressId = $addressIds[$fiasId] ?? $existingAddresses[$gisId] ?? (string) Str::uuid7();
+                $geography = $this->resolveGeography($row['full_address']);
+                $existingAddress = $existingGeography->get($addressId);
+                $cityId = $geography['city_id'] ?? $existingAddress?->city_id;
+                $districtId = $geography['district_id'];
+
+                if ($districtId === null && $existingAddress?->city_id === $cityId) {
+                    $districtId = $existingAddress?->district_id;
+                }
 
                 if ($fiasId !== null) {
                     $addressIds[$fiasId] = $addressId;
@@ -211,6 +259,8 @@ class GisHousingImporter
 
                 $addresses[$addressId] = [
                     'id' => $addressId,
+                    'city_id' => $cityId,
+                    'district_id' => $districtId,
                     'fias_id' => $fiasId,
                     'full_address' => $row['full_address'],
                     'oktmo' => preg_match('/^\d{8}(?:\d{3})?$/D', $row['oktmo'] ?? '') ? $row['oktmo'] : null,
@@ -249,7 +299,7 @@ class GisHousingImporter
                 ];
             }
 
-            DB::table('addresses')->upsert(array_values($addresses), ['id'], ['fias_id', 'full_address', 'oktmo', 'updated_at']);
+            DB::table('addresses')->upsert(array_values($addresses), ['id'], ['city_id', 'district_id', 'fias_id', 'full_address', 'oktmo', 'updated_at']);
 
             if ($companies !== []) {
                 DB::table('management_companies')->upsert(array_values($companies), ['ogrn'], ['kpp', 'name', 'updated_at']);
@@ -266,6 +316,85 @@ class GisHousingImporter
                 'is_municipal_dormitory', 'dormitory_type', 'last_synced_at', 'updated_at',
             ]);
         });
+    }
+
+    /** @return array{city_id: string|null, district_id: string|null} */
+    private function resolveGeography(string $address): array
+    {
+        $parts = array_map(fn (string $part): string => trim(preg_replace('/\s+/u', ' ', $part)), explode(',', $address));
+
+        if (preg_match('/^\d{6}$/D', $parts[0])) {
+            array_shift($parts);
+        }
+
+        $regionName = array_shift($parts);
+
+        if ($regionName === null || ! preg_match('/(?:\s(?:обл(?:асть)?|край|респ(?:ублика)?|АО|Аобл)\.?$|^(?:Респ(?:ублика)?|обл(?:асть)?|край)\.?\s)/ui', $regionName)) {
+            $this->unresolvedAddresses++;
+
+            return ['city_id' => null, 'district_id' => null];
+        }
+
+        $regionKey = mb_strtolower($regionName);
+        $regionId = $this->regions[$regionKey] ??= Region::firstOrCreate(['name' => $regionName])->id;
+        $path = [];
+
+        foreach ($parts as $index => $part) {
+            $path[] = mb_strtolower($part);
+
+            if (! preg_match('/^(г|п|с|д|х|ст-ца|сл|рп|пгт|аул)\.?\s+(.+)$/ui', $part, $settlement)) {
+                if (preg_match('/^(?:р-н|м\.о\.|г\.о\.)\.?\s+/ui', $part)) {
+                    continue;
+                }
+
+                break;
+            }
+
+            $type = self::SETTLEMENT_TYPES[mb_strtolower($settlement[1])];
+
+            if ($type === CityType::Village && preg_match('/^\d/u', $settlement[2])) {
+                break;
+            }
+
+            // The complete territorial path distinguishes namesakes in different regional districts.
+            $cityKey = (string) Uuid::uuid5(Uuid::NAMESPACE_URL, 'gis-housing/city/'.json_encode([$regionId, $path], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+
+            if (! isset($this->cities[$cityKey])) {
+                $city = City::find($cityKey);
+
+                if ($city === null) {
+                    $city = new City([
+                        'region_id' => $regionId,
+                        'name' => $settlement[2],
+                        'type' => $type,
+                    ]);
+                    $city->id = $cityKey;
+                    $city->save();
+                } elseif ($city->getRawOriginal('type') !== $type->value) {
+                    $city->type = $type;
+                    $city->save();
+                }
+
+                $this->cities[$cityKey] = $city->id;
+            }
+
+            $cityId = $this->cities[$cityKey];
+            $districtId = null;
+
+            if ($type === CityType::City && preg_match('/^р-н\.?\s+(.+)$/ui', $parts[$index + 1] ?? '', $district)) {
+                $districtKey = $cityId.'/'.mb_strtolower($district[1]);
+                $districtId = $this->districts[$districtKey] ??= District::firstOrCreate([
+                    'city_id' => $cityId,
+                    'name' => $district[1],
+                ])->id;
+            }
+
+            return ['city_id' => $cityId, 'district_id' => $districtId];
+        }
+
+        $this->unresolvedAddresses++;
+
+        return ['city_id' => null, 'district_id' => null];
     }
 
     private function text(?string $value): ?string

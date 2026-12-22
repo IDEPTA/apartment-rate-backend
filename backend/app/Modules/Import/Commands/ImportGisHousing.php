@@ -60,6 +60,18 @@ class ImportGisHousing extends Command
         $this->table(['CSV', 'Строк', 'Домов', 'Помещений/комнат', 'Нежилых/снесённых', 'Ошибочных строк'], [[
             $stats['files'], $stats['rows'], $stats['houses'], $stats['children'], $stats['excluded'], $stats['invalid'],
         ]]);
+        $this->table(['Регионов', 'Населённых пунктов', 'Внутригородских районов', 'Адресов без определённого населённого пункта'], [[
+            $stats['regions'], $stats['cities'], $stats['districts'], $stats['unresolved_addresses'],
+        ]]);
+
+        if ($stats['districts'] === 0) {
+            $this->warn('Внутригородские районы в адресах не обнаружены. Районы области в districts не записываются.');
+        }
+
+        if ($stats['unresolved_addresses'] > 0) {
+            $this->warn('Для части адресов населённый пункт не определён. Существующие связи этих адресов сохранены.');
+        }
+
         $this->info(sprintf('Готово. Пик выделенной памяти PHP: %.1f МБ. Архив сохранён.', memory_get_peak_usage(true) / 1024 / 1024));
 
         return self::SUCCESS;

@@ -16,6 +16,12 @@ class ManagementCompany extends Model
         'name',
     ];
 
+    protected $casts = [
+        'ogrn' => 'string',
+        'kpp' => 'string',
+        'name' => 'string',
+    ];
+
     public function buildings(): HasMany
     {
         return $this->hasMany(Building::class);

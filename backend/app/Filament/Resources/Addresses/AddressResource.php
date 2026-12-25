@@ -10,11 +10,14 @@ use App\Filament\Resources\Addresses\Schemas\AddressForm;
 use App\Filament\Resources\Addresses\Schemas\AddressInfolist;
 use App\Filament\Resources\Addresses\Tables\AddressesTable;
 use App\Modules\Address\Models\Address;
+use App\Modules\Address\Models\City;
+use App\Modules\Address\Models\District;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Redis;
 use UnitEnum;
 
 class AddressResource extends Resource
@@ -45,7 +48,22 @@ class AddressResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return AddressesTable::configure($table);
+        return AddressesTable::configure($table)->paginated(false)->records(function (ListAddresses $livewire): array {
+            $query = $livewire->getFilteredSortedTableQuery()->limit(25);
+            $version = Redis::get('housing:version');
+            $filters = md5(serialize([$query->toSql(), $query->getBindings(), array_keys($query->getEagerLoads())]));
+            $key = "housing:addresses:top25:{$version}:{$filters}";
+
+            $cached = Redis::get($key);
+            if (is_string($cached)) {
+                return unserialize($cached, ['allowed_classes' => [Address::class, City::class, District::class]]);
+            }
+
+            $records = $query->get()->keyBy('id')->all();
+            Redis::setex($key, 300, serialize($records));
+
+            return $records;
+        });
     }
 
     public static function getPages(): array

@@ -17,7 +17,17 @@ class Address extends Model
         'district_id',
         'fias_id',
         'full_address',
+        'location',
         'oktmo',
+    ];
+
+    protected $casts = [
+        'city_id' => 'string',
+        'district_id' => 'string',
+        'fias_id' => 'string',
+        'full_address' => 'string',
+        'location' => 'string',
+        'oktmo' => 'string',
     ];
 
     public function city(): BelongsTo

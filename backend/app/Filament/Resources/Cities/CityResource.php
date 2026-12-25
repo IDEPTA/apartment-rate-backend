@@ -10,11 +10,13 @@ use App\Filament\Resources\Cities\Schemas\CityForm;
 use App\Filament\Resources\Cities\Schemas\CityInfolist;
 use App\Filament\Resources\Cities\Tables\CitiesTable;
 use App\Modules\Address\Models\City;
+use App\Modules\Address\Models\Region;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Redis;
 use UnitEnum;
 
 class CityResource extends Resource
@@ -45,7 +47,22 @@ class CityResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return CitiesTable::configure($table);
+        return CitiesTable::configure($table)->paginated(false)->records(function (ListCities $livewire): array {
+            $query = $livewire->getFilteredSortedTableQuery()->limit(25);
+            $version = Redis::get('housing:version');
+            $filters = md5(serialize([$query->toSql(), $query->getBindings(), array_keys($query->getEagerLoads())]));
+            $key = "housing:cities:top25:{$version}:{$filters}";
+
+            $cached = Redis::get($key);
+            if (is_string($cached)) {
+                return unserialize($cached, ['allowed_classes' => [City::class, Region::class]]);
+            }
+
+            $records = $query->get()->keyBy('id')->all();
+            Redis::setex($key, 300, serialize($records));
+
+            return $records;
+        });
     }
 
     public static function getPages(): array

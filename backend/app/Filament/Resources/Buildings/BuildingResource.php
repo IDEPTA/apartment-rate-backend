@@ -9,12 +9,15 @@ use App\Filament\Resources\Buildings\Pages\ViewBuilding;
 use App\Filament\Resources\Buildings\Schemas\BuildingForm;
 use App\Filament\Resources\Buildings\Schemas\BuildingInfolist;
 use App\Filament\Resources\Buildings\Tables\BuildingsTable;
+use App\Modules\Address\Models\Address;
 use App\Modules\Building\Models\Building;
+use App\Modules\Building\Models\ManagementCompany;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Redis;
 use UnitEnum;
 
 class BuildingResource extends Resource
@@ -45,7 +48,23 @@ class BuildingResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return BuildingsTable::configure($table);
+        return BuildingsTable::configure($table)->paginated(false)
+            ->records(function (ListBuildings $livewire): array {
+                $query = $livewire->getFilteredSortedTableQuery()->limit(25);
+                $version = Redis::get('housing:version');
+                $filters = md5(serialize([$query->toSql(), $query->getBindings(), array_keys($query->getEagerLoads())]));
+                $key = "housing:buildings:top25:{$version}:{$filters}";
+
+                $cached = Redis::get($key);
+                if (is_string($cached)) {
+                    return unserialize($cached, ['allowed_classes' => [Building::class, Address::class, ManagementCompany::class]]);
+                }
+
+                $records = $query->get()->keyBy('id')->all();
+                Redis::setex($key, 300, serialize($records));
+
+                return $records;
+            });
     }
 
     public static function getPages(): array

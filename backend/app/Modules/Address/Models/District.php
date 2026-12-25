@@ -17,6 +17,12 @@ class District extends Model
         'fias_id',
     ];
 
+    protected $casts = [
+        'city_id' => 'string',
+        'name' => 'string',
+        'fias_id' => 'string',
+    ];
+
     public function city(): BelongsTo
     {
         return $this->belongsTo(City::class);

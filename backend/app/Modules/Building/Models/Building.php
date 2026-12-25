@@ -27,16 +27,21 @@ class Building extends Model
         'last_synced_at',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'total_area' => 'decimal:4',
-            'living_area' => 'decimal:4',
-            'is_regional_dormitory' => 'boolean',
-            'is_municipal_dormitory' => 'boolean',
-            'last_synced_at' => 'datetime',
-        ];
-    }
+    protected $casts = [
+        'gis_id' => 'string',
+        'address_id' => 'string',
+        'management_company_id' => 'string',
+        'type' => 'string',
+        'condition' => 'string',
+        'management_method' => 'string',
+        'cadastral_number' => 'string',
+        'total_area' => 'decimal:4',
+        'living_area' => 'decimal:4',
+        'is_regional_dormitory' => 'boolean',
+        'is_municipal_dormitory' => 'boolean',
+        'dormitory_type' => 'string',
+        'last_synced_at' => 'datetime',
+    ];
 
     public function address(): BelongsTo
     {

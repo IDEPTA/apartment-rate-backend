@@ -15,6 +15,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Redis;
 use UnitEnum;
 
 class RegionResource extends Resource
@@ -45,7 +46,22 @@ class RegionResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return RegionsTable::configure($table);
+        return RegionsTable::configure($table)->paginated(false)->records(function (ListRegions $livewire): array {
+            $query = $livewire->getFilteredSortedTableQuery()->limit(25);
+            $version = Redis::get('housing:version');
+            $filters = md5(serialize([$query->toSql(), $query->getBindings(), array_keys($query->getEagerLoads())]));
+            $key = "housing:regions:top25:{$version}:{$filters}";
+
+            $cached = Redis::get($key);
+            if (is_string($cached)) {
+                return unserialize($cached, ['allowed_classes' => [Region::class]]);
+            }
+
+            $records = $query->get()->keyBy('id')->all();
+            Redis::setex($key, 300, serialize($records));
+
+            return $records;
+        });
     }
 
     public static function getPages(): array

@@ -10,6 +10,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Redis;
 
 class BuildingsTable
 {
@@ -24,7 +25,18 @@ class BuildingsTable
             TextColumn::make('condition')->label('Состояние')->sortable()->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('last_synced_at')->label('Обновлено из ГИС ЖКХ')->dateTime('d.m.Y H:i')->sortable()->toggleable(isToggledHiddenByDefault: true),
         ])->filters([
-            SelectFilter::make('type')->label('Тип дома')->options(fn (): array => Building::query()->distinct()->orderBy('type')->pluck('type', 'type')->all()),
+            SelectFilter::make('type')->label('Тип дома')->options(function (): array {
+                $key = 'housing:building-types:'.Redis::get('housing:version');
+                $cached = Redis::get($key);
+                if (is_string($cached)) {
+                    return json_decode($cached, true, flags: JSON_THROW_ON_ERROR);
+                }
+
+                $types = Building::query()->distinct()->orderBy('type')->pluck('type', 'type')->all();
+                Redis::setex($key, 300, json_encode($types, JSON_THROW_ON_ERROR));
+
+                return $types;
+            }),
             SelectFilter::make('management_company_id')->label('Управляющая компания')->relationship('managementCompany', 'ogrn')->getOptionLabelFromRecordUsing(fn (ManagementCompany $record): string => trim($record->name.' '.$record->ogrn))->searchable(['name', 'ogrn']),
             TernaryFilter::make('has_management_company')
                 ->label('Есть управляющая компания')

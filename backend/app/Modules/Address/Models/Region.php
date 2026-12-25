@@ -15,6 +15,11 @@ class Region extends Model
         'fias_id',
     ];
 
+    protected $casts = [
+        'name' => 'string',
+        'fias_id' => 'string',
+    ];
+
     public function cities(): HasMany
     {
         return $this->hasMany(City::class);

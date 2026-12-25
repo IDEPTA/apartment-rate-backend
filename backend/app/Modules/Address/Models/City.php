@@ -19,14 +19,16 @@ class City extends Model
         'fias_id',
     ];
 
+    protected $casts = [
+        'region_id' => 'string',
+        'name' => 'string',
+        'type' => CityType::class,
+        'fias_id' => 'string',
+    ];
+
     public function region(): BelongsTo
     {
         return $this->belongsTo(Region::class);
-    }
-
-    protected function casts(): array
-    {
-        return ['type' => CityType::class];
     }
 
     public function districts(): HasMany

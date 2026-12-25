@@ -19,21 +19,15 @@ class User extends Authenticatable
         'password',
     ];
 
+    protected $casts = [
+        'name' => 'string',
+        'email' => 'string',
+        'password' => 'hashed',
+        'email_verified_at' => 'datetime',
+    ];
+
     protected $hidden = [
         'password',
         'remember_token',
     ];
-
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
-    protected function casts(): array
-    {
-        return [
-            'email_verified_at' => 'datetime',
-            'password' => 'hashed',
-        ];
-    }
 }

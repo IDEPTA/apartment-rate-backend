@@ -9,6 +9,7 @@ use App\Modules\Address\Models\Region;
 use Closure;
 use Generator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use PharData;
 use Ramsey\Uuid\Uuid;
@@ -113,8 +114,10 @@ class GisHousingImporter
                     continue;
                 }
 
-                if (! in_array(trim($row[$columns['type']]), self::RESIDENTIAL_TYPES, true)
-                    || $this->text($row[$columns['demolished_at']]) !== null) {
+                if (
+                    ! in_array(trim($row[$columns['type']]), self::RESIDENTIAL_TYPES, true)
+                    || $this->text($row[$columns['demolished_at']]) !== null
+                ) {
                     $stats['excluded']++;
 
                     continue;
@@ -311,10 +314,21 @@ class GisHousingImporter
             }
 
             DB::table('buildings')->upsert(array_values($buildings), ['gis_id'], [
-                'address_id', 'management_company_id', 'type', 'condition', 'management_method',
-                'cadastral_number', 'total_area', 'living_area', 'is_regional_dormitory',
-                'is_municipal_dormitory', 'dormitory_type', 'last_synced_at', 'updated_at',
+                'address_id',
+                'management_company_id',
+                'type',
+                'condition',
+                'management_method',
+                'cadastral_number',
+                'total_area',
+                'living_area',
+                'is_regional_dormitory',
+                'is_municipal_dormitory',
+                'dormitory_type',
+                'last_synced_at',
+                'updated_at',
             ]);
+            DB::afterCommit(fn () => Redis::set('housing:version', (string) Str::uuid()));
         });
     }
 

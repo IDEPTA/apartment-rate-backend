@@ -17,6 +17,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Redis;
 use UnitEnum;
 
@@ -35,6 +36,13 @@ class AddressResource extends Resource
     protected static ?string $pluralModelLabel = 'Адреса';
 
     protected static ?string $recordTitleAttribute = 'full_address';
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->select('addresses.*')
+            ->selectRaw('ST_Y(addresses.location::geometry) AS latitude, ST_X(addresses.location::geometry) AS longitude');
+    }
 
     public static function form(Schema $schema): Schema
     {

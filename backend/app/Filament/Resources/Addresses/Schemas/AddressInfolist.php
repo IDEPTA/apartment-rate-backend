@@ -12,6 +12,8 @@ class AddressInfolist
     {
         return $schema->components([
             TextEntry::make('full_address')->label('Полный адрес')->columnSpanFull(),
+            TextEntry::make('latitude')->label('Широта')->placeholder('—'),
+            TextEntry::make('longitude')->label('Долгота')->placeholder('—'),
             TextEntry::make('city.region.name')->label('Регион'),
             TextEntry::make('city.name')->label('Населённый пункт'),
             TextEntry::make('district.name')->label('Район'),

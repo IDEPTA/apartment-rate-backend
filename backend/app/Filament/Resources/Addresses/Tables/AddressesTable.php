@@ -15,6 +15,8 @@ class AddressesTable
     {
         return $table->columns([
             TextColumn::make('full_address')->label('Полный адрес')->searchable()->wrap()->sortable(),
+            TextColumn::make('latitude')->label('Широта')->placeholder('—')->toggleable(),
+            TextColumn::make('longitude')->label('Долгота')->placeholder('—')->toggleable(),
             TextColumn::make('city.name')->label('Населённый пункт')->searchable()->sortable()->toggleable(),
             TextColumn::make('district.name')->label('Район')->sortable()->toggleable(),
             TextColumn::make('oktmo')->label('ОКТМО')->searchable()->sortable()->toggleable(),

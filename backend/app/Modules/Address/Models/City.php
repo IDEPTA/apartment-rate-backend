@@ -20,10 +20,7 @@ class City extends Model
     ];
 
     protected $casts = [
-        'region_id' => 'string',
-        'name' => 'string',
         'type' => CityType::class,
-        'fias_id' => 'string',
     ];
 
     public function region(): BelongsTo

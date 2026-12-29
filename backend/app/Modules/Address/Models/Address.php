@@ -21,15 +21,6 @@ class Address extends Model
         'oktmo',
     ];
 
-    protected $casts = [
-        'city_id' => 'string',
-        'district_id' => 'string',
-        'fias_id' => 'string',
-        'full_address' => 'string',
-        'location' => 'string',
-        'oktmo' => 'string',
-    ];
-
     public function city(): BelongsTo
     {
         return $this->belongsTo(City::class);

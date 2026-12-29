@@ -20,8 +20,6 @@ class User extends Authenticatable
     ];
 
     protected $casts = [
-        'name' => 'string',
-        'email' => 'string',
         'password' => 'hashed',
         'email_verified_at' => 'datetime',
     ];

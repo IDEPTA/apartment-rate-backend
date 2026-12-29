@@ -23,6 +23,10 @@ return [
         'secret' => env('DADATA_SECRET_KEY'),
     ],
 
+    'valhalla' => [
+        'url' => env('VALHALLA_URL', 'http://valhalla:8002'),
+    ],
+
     'resend' => [
         'key' => env('RESEND_API_KEY'),
     ],

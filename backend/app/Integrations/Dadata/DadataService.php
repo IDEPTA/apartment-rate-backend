@@ -6,6 +6,9 @@ use Illuminate\Support\Facades\Http;
 use RuntimeException;
 use UnexpectedValueException;
 
+/**
+ * [Description DadataService]
+ */
 class DadataService
 {
 

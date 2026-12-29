@@ -6,6 +6,21 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class RateRequest extends FormRequest
 {
+    /**
+     * Разрешает выполнение запроса.
+     *
+     * @return bool
+     */
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Возвращает правила валидации данных для оценки жилья.
+     *
+     * @return array
+     */
     public function rules(): array
     {
         return [

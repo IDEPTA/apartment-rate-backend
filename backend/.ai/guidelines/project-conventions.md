@@ -34,6 +34,10 @@ protected $casts = [
 - Enum names, case names, and string backing values must use English, ASCII identifiers or slugs. Never use Cyrillic or localized labels as internal enum values. Localize human-readable labels at the presentation boundary; map localized imported source data to the canonical enum values.
 - Every enum must provide `public function label(): string` to return a human-readable display label for each case. Follow the existing `App\Enums\CityType` and `App\Enums\OsmType` pattern: use an exhaustive `match ($this)` covering all cases. Never hard-code display labels in the enum. Return a Laravel translation using `__()` for each case. Group translation files by enum or domain purpose: each enum should have a dedicated, appropriately named translation file in every supported locale, following the project's naming conventions; do not aggregate all enum translations into a single generic `enums.php` file. For example, `CityType` may use `self::Aul => __('city_type.aul')` with `city_type.php` under each locale's `lang` directory. This is an example, not a required universal filename. Respect the current application locale, defaulting to `APP_LOCALE` through configuration; do not read `env()` directly inside the enum. Keep canonical backing values unchanged. Use `label()` in presentation code instead of maintaining duplicate label mappings.
 
+## Git workflow
+
+- Never create Git commits or push changes without the user's explicit permission. Leave changes in the working tree for the user to review and commit.
+
 ## Testing scope
 
 - Do not create new unit or feature tests automatically when implementing a requested controller, service, model, or other application functionality. Implement the initial feature first and perform a focused practical verification of its behavior. Write or extend tests only after the user explicitly requests test authoring. Default to PHPUnit (unit and feature tests), not Pest. Use another framework only if the user explicitly requests it; do not install or introduce Pest otherwise. Do not generate test files through Artisan flags by default.
@@ -67,6 +71,8 @@ Use a resource collection instead if the result is a collection; the specific do
 
 ## PHP code style and readability
 
+- Import classes with `use` statements after the namespace declaration, and refer to them by their short names throughout PHP code and PHPDoc. Never inline fully qualified class names in signatures, `new`, `catch`, static calls, or PHPDoc tags. Use an explicit import alias for naming conflicts. Example: `use Illuminate\Support\Facades\Http;` then `Http::get(...)`; `use Illuminate\Http\Client\ConnectionException;` then `catch (ConnectionException $e)`.
+
 - Follow PSR-4 for namespaces and autoloading, and PSR-12 for PHP code formatting. Use four-space indentation, consistent braces and spaces, and descriptive English identifiers. Aim for lines of 80 characters or fewer and wrap longer expressions and signatures clearly; use the PSR-12 soft limit of 120 characters, not an arbitrary hard cutoff that damages readability.
 - Follow PSR-1/PSR-12 naming conventions and the project's consistent naming choices: PascalCase class/interface/trait/enum names and enum cases, camelCase methods/functions/properties/local variables and parameters, UPPER_SNAKE_CASE ordinary constants. Keep required Laravel names and database attributes (typically snake_case) unchanged. Use meaningful names rather than cryptic abbreviations.
 - Visually separate logical steps with a single blank line. Leave a blank line before and after `if`, `foreach`, `for`, `while`, and other control blocks when adjacent to other statements. Keep `else`, `elseif`, `catch` and `finally` attached to their corresponding block, without artificial gaps.
@@ -75,7 +81,11 @@ Use a resource collection instead if the result is a collection; the specific do
 
 ## PHPDoc and method signatures
 
-- Add a concise PHPDoc block to all class methods that accept parameters, return a value or `void`, or may throw exceptions. List each `@param` with its type and name; declare the actual `@return` type (including union, nullable or void types); include `@throws` only for exceptions that can actually propagate to the caller. Do not list returned error resources or internally handled exceptions as thrown exceptions.
+- Start every class method PHPDoc with a short, meaningful description of what the method does or why it exists, followed by a blank PHPDoc line before its tags. Keep it to one concise sentence, without restating every parameter or implementation detail. Preserve the existing bilingual class-level documentation convention.
+
+- Keep PHPDoc parameter and return types concise for arrays, objects, collections, iterables and other container types. Use the actual outer type (e.g. `array`, `object`, `Collection`, `iterable`, or a concrete class when known), preserving unions and nullability. Do not describe internal keys, properties, element types, shapes, generic type arguments or `Type[]` unless the user explicitly requests such detail. Examples: `@param array $data`, `@return array|null`, `@return object`, `@return Collection`.
+
+- Add a concise PHPDoc block to all class methods that accept parameters, return a value or `void`, or may throw exceptions. List each `@param` with its type and name; declare the actual `@return` type (including union, nullable or void types); include `@throws` only for exceptions explicitly thrown or rethrown by the method itself and allowed to propagate to the caller (including direct `throw` of an exception factory result). Do not enumerate implicit exceptions from framework methods, dependencies, database queries, HTTP clients, or hypothetical failures. Do not document returned error resources or exceptions handled within the method as thrown exceptions.
 - Declare native PHP parameter and return types wherever possible, including union types, nullable types and `void`. PHPDoc must agree with the signature and actual behavior. Use precise PHPDoc array shapes/generics when native PHP types cannot express them.
 - Keep PHPDoc compact: tags only by default; add a short explanatory sentence only when it clarifies non-obvious behavior. Avoid long summaries that merely repeat method names or implementation details.
 
@@ -83,11 +93,13 @@ Example format (illustrative types and method only):
 
 ```php
 /**
+ * Update a record by its identifier.
+ *
  * @param int $id
  * @param array $data
  *
  * @return Model|null
- * @throws DomainException
+ * @throws Exception
  */
 public function update(int $id, array $data): ?Model
 ```
@@ -153,7 +165,7 @@ class RegisterRequest extends FormRequest
     }
 
     /**
-     * @return array<string, ValidationRule|array<mixed>|string>
+     * @return array
      */
     public function rules(): array
     {
@@ -170,7 +182,7 @@ Apply only the rules appropriate to the actual request fields, not the illustrat
 
 ## Throwing exceptions
 
-- Never use Laravel `abort()`, `abort_if()`, or `abort_unless()` helpers for application errors. Use a readable explicit conditional and `throw new` with the appropriate existing exception class, preserving the intended HTTP status and semantics. Do not throw generic exceptions for known HTTP or domain errors if a suitable specific class exists.
+- Never use Laravel `abort()`, `abort_if()`, or `abort_unless()` helpers for application errors. Use a readable explicit conditional and `throw new Exception(...)` by default. Import Exception with a use statement. Use a specialized exception class only when its type is necessary for distinct recovery, meaningful domain semantics, or preserving the intended HTTP status. Do not introduce specialized types merely for categorization.
 - Let exceptions propagate to the agreed controller `try/catch` and shared `ErrorResource` or the global exception handler for errors outside the controller. Do not silently swallow exceptions or leak internal technical details to clients.
 
 Example:

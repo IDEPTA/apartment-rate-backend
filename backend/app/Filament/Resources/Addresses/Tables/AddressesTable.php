@@ -7,10 +7,18 @@ use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Enums\PaginationMode;
 use Filament\Tables\Table;
 
 class AddressesTable
 {
+    /**
+     * Настраивает таблицу ресурса.
+     *
+     * @param Table $table
+     *
+     * @return Table
+     */
     public static function configure(Table $table): Table
     {
         return $table->columns([
@@ -29,6 +37,8 @@ class AddressesTable
         ])->recordActions([
             ViewAction::make()->label('Просмотр'),
             EditAction::make()->label('Изменить'),
-        ]);
+        ])->paginationPageOptions([25, 50, 100])
+            ->defaultPaginationPageOption(25)
+            ->paginationMode(PaginationMode::Simple);
     }
 }

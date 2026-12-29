@@ -2,22 +2,29 @@
 
 namespace App\Http\Responses;
 
-use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
 
-class RateResponse extends JsonResponse
+class RateResponse extends JsonResource
 {
-    public static function success(array $rating): self
+    public static $wrap = null;
+
+    /**
+     * Формирует данные успешного ответа с оценкой жилья.
+     *
+     * @param Request $request
+     *
+     * @return array
+     */
+    public function toArray(Request $request): array
     {
-        return new self([
+        $rating = $this->resource;
+
+        return [
             'address' => $rating['address'],
             'score' => $rating['score'],
             'partial' => $rating['partial'],
             'reasons' => $rating['reasons'],
-        ]);
-    }
-
-    public static function failure(): self
-    {
-        return new self(['message' => 'Не удалось рассчитать оценку жилья.'], self::HTTP_INTERNAL_SERVER_ERROR);
+        ];
     }
 }

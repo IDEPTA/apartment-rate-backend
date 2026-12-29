@@ -3,24 +3,31 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\RateRequest;
+use App\Http\Responses\ErrorResource;
 use App\Http\Responses\RateResponse;
 use App\Modules\Rating\Services\RatingService;
-use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
-use Throwable;
+use Exception;
 
 class RatingController extends Controller
 {
-    public function rate(RateRequest $request, RatingService $service): RateResponse
-    {
+    /**
+     * Обрабатывает запрос на оценку жилья.
+     *
+     * @param RateRequest $request
+     * @param RatingService $service
+     *
+     * @return RateResponse|ErrorResource
+     */
+    public function rate(
+        RateRequest $request,
+        RatingService $service
+    ): RateResponse|ErrorResource {
         try {
-            return RateResponse::success($service->rate($request->validated()));
-        } catch (ValidationException | HttpExceptionInterface $exception) {
-            throw $exception;
-        } catch (Throwable $exception) {
-            report($exception);
+            $rating = $service->rate($request->validated());
 
-            return RateResponse::failure();
+            return new RateResponse($rating);
+        } catch (Exception $e) {
+            return new ErrorResource($e);
         }
     }
 }

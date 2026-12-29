@@ -11,6 +11,13 @@ use Filament\Tables\Table;
 
 class CitiesTable
 {
+    /**
+     * Настраивает таблицу ресурса.
+     *
+     * @param Table $table
+     *
+     * @return Table
+     */
     public static function configure(Table $table): Table
     {
         return $table->columns([
@@ -25,6 +32,7 @@ class CitiesTable
         ])->recordActions([
             ViewAction::make()->label('Просмотр'),
             EditAction::make()->label('Изменить'),
-        ]);
+        ])->paginationPageOptions([25, 50, 100])
+            ->defaultPaginationPageOption(25);
     }
 }

@@ -14,6 +14,21 @@ x-laravel: &laravel
     - vendor:/var/www/html/vendor
 
 services:
+  valhalla:
+    image: ghcr.io/nilsnolde/docker-valhalla/valhalla@sha256:4e7cca5db66e0c8d3a4ab6c3f83a748ef9b805fe227d3d4d4f496f161ac9b69f
+    profiles: [routing]
+    environment:
+      server_threads: 2
+      use_tiles_ignore_pbf: "False"
+    volumes:
+      - routing:/custom_files
+      - type: bind
+        source: ${OSM_ROUTING_PBF:-./backend/storage/app/imports/osm/south-fed-district-261224.osm.pbf}
+        target: /custom_files/region.osm.pbf
+        read_only: true
+        bind:
+          create_host_path: false
+
   app:
     <<: *laravel
     ports:
@@ -84,6 +99,7 @@ services:
       start_period: 15s
 
 volumes:
+  routing:
   postgres:
   redis:
   vendor:

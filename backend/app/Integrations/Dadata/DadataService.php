@@ -2,18 +2,24 @@
 
 namespace App\Integrations\Dadata;
 
+use Exception;
 use Illuminate\Support\Facades\Http;
-use RuntimeException;
-use UnexpectedValueException;
 
+/**
+ * Сервис получения точных координат адресов через DaData.
+ * Retrieves precise address coordinates from DaData.
+ */
 class DadataService
 {
 
     /**
+     * Получает точные координаты дома через DaData.
+     *
      * @param string $fullAddress
      * @param string|null $houseFiasId
      *
      * @return array|null
+     * @throws Exception
      */
     public function findAddressCoordinates(
         string $fullAddress,
@@ -21,9 +27,6 @@ class DadataService
     ): ?array {
         $token = config('services.dadata.token');
         $secret = config('services.dadata.secret');
-        if (blank($token) || blank($secret)) {
-            throw new RuntimeException('Для DaData нужны DADATA_API_KEY и DADATA_SECRET_KEY.');
-        }
 
         $address = Http::acceptJson()
             ->withToken($token, 'Token')
@@ -35,7 +38,7 @@ class DadataService
             ->json('0');
 
         if (! is_array($address) || ! isset($address['qc_geo'])) {
-            throw new UnexpectedValueException('DaData вернула некорректный ответ для адреса.');
+            throw new Exception('DaData вернула некорректный ответ для адреса.');
         }
 
         if ((string) $address['qc_geo'] !== '0') {
@@ -49,13 +52,18 @@ class DadataService
         $latitude = $address['geo_lat'] ?? null;
         $longitude = $address['geo_lon'] ?? null;
 
-        if (! is_numeric($latitude) || ! is_numeric($longitude) || abs((float) $latitude) > 90 || abs((float) $longitude) > 180) {
-            throw new UnexpectedValueException('DaData вернула некорректные координаты.');
+        if (
+            ! is_numeric($latitude)
+            || ! is_numeric($longitude)
+            || abs((float) $latitude) > 90
+            || abs((float) $longitude) > 180
+        ) {
+            throw new Exception('DaData вернула некорректные координаты.');
         }
 
         return [
             'latitude' => (float) $latitude,
-            'longitude' => (float) $longitude
+            'longitude' => (float) $longitude,
         ];
     }
 }
